@@ -1,7 +1,11 @@
 import typer
+from pathlib import Path
 
-def main(name: str):
-    print(f"Hello {name}")
+app = typer.Typer()
+
+@app.command()
+def process(input: Path = typer.Option(..., help="Path to input CSV file")):
+    print(f"Processing: {input}")
 
 if __name__ == "__main__":
-    typer.run(main)
+    app()
