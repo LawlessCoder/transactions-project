@@ -2,12 +2,12 @@ import re
 from datetime import datetime
 from typing import List
 
-from transactions.processors.base_parser import BaseParser
+from transactions.processors import BaseParser
 from transactions.schemas import TransactionSchema
 from transactions.utils import Source
 
 class PNCParser(BaseParser):
-    BANK_NAME = "pnc"
+    BANK_NAME = Source.PNC
 
     # Pattern to extract the statement period from page 1
     STATEMENT_HEADER_REGEX = re.compile(
@@ -22,13 +22,6 @@ class PNCParser(BaseParser):
     TRANSACTION_REGEX = re.compile(
         r"(?P<date>\d{2}\/\d{2} ){2}(?P<description>.*?)\s+\$(?P<amount>\d{1,3}(?:,\d{3})*(?:\.\d{2})?-?)"
     )
-
-    # Map short months to full names
-    MONTH_MAP = {
-        "jan": "january", "feb": "february", "mar": "march", "apr": "april", "may": "may",
-        "jun": "june", "jul": "july", "aug": "august", "sep": "september", "oct": "october",
-        "nov": "november", "dec": "december"
-    }    
 
     @classmethod
     def parse(cls, text: str, source: Source = None) -> List[TransactionSchema]:
@@ -66,8 +59,8 @@ class PNCParser(BaseParser):
     def obtain_transactions(cls, text: str) -> List[TransactionSchema] | None:
         transactions = []
 
-        matches = cls.TRANSACTION_REGEX.finditer(text)
-        for match in matches:
+        regex_matches = cls.TRANSACTION_REGEX.finditer(text)
+        for match in regex_matches:
             transaction_data = match.groupdict()
 
             mmdd = transaction_data["date"].strip()
