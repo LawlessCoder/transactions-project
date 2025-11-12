@@ -8,9 +8,9 @@ class StatementProcessor:
         self.parsers = [parser_cls() for parser_cls in BaseParser.__subclasses__()]
 
     def identify_parser(self, text: str) -> BaseParser:
-        for parser in self.parsers:
-            if parser.matches(text):
-                return parser
+        for parser_cls in self.parsers:
+            if parser_cls.matches(text):
+                return parser_cls
         raise ValueError("No matching parser found for this statement.")
 
     def process(self, pdf_input: Union[str, bytes]):
