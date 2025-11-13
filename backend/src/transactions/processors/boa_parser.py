@@ -4,7 +4,7 @@ from datetime import datetime
 
 from transactions.processors import BaseParser
 from transactions.utils import Source
-from transactions.schemas import TransactionSchema
+from transactions.schemas import TransactionSchema, TransactionsObtained
 
 class BOAParser(BaseParser):
     BANK_NAME = Source.BOA
@@ -15,19 +15,14 @@ class BOAParser(BaseParser):
     )
 
     @classmethod
-    def parse(cls, text: str, source: Source = None) -> List[TransactionSchema]:
-        if text == "" or text is None:
-            print("empty text")
-            return []
-        
-        transactions = cls.obtain_transactions(text)
-        if transactions:
-            positive_transactions = [transaction for transaction in transactions if transaction.amount >= 0]
+    def parse(cls, text: str) -> TransactionsObtained:
+        result = cls.obtain_transactions(text)
+        if result.transactions and result.error is None:
+            positive_transactions = [transaction for transaction in result.transactions if transaction.amount >= 0]
             for transaction in positive_transactions:
                 transaction.source = Source.BOA
-            transactions = positive_transactions
-            
-        return transactions
+            result.transactions = positive_transactions
+        return result
 
     @staticmethod
     def matches(text: str) -> bool:
@@ -35,11 +30,12 @@ class BOAParser(BaseParser):
 
     @classmethod
     def obtain_transactions(cls, text: str) -> List[TransactionSchema] | None:
+        result = TransactionsObtained()
+
         regex_matches = cls.TRANSACTION_REGEX.finditer(text)
         if regex_matches in [None, []]:
-            return []
+            result.transactions = []  
         else:
-            transactions = []
             for match in regex_matches:
                 transaction_data = match.groupdict()
                 date_string = transaction_data["date"]
@@ -53,5 +49,5 @@ class BOAParser(BaseParser):
                     description=match.group("description").strip(),
                     amount=float(amount_str),
                 )
-                transactions.append(transaction)
-            return transactions
+                result.transactions.append(transaction)
+        return result

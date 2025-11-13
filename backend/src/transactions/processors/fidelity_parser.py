@@ -4,7 +4,7 @@ from typing import List
 
 from transactions.processors import BaseParser
 from transactions.utils import Source
-from transactions.schemas import TransactionSchema
+from transactions.schemas import TransactionSchema, TransactionsObtained
 
 class FidelityParser(BaseParser):
     BANK_NAME = "Fidelity"
@@ -19,34 +19,37 @@ class FidelityParser(BaseParser):
     )
 
     @classmethod
-    def parse(cls, text: str, source: Source = None) -> List[TransactionSchema]:
-        transactions = cls.obtain_transactions(text)
-        if transactions:
-            positive_transactions = [transaction for transaction in transactions if transaction.amount >= 0]
+    def parse(cls, text: str) -> TransactionsObtained:
+        result = cls.obtain_transactions(text)
+        if result.transactions and result.error is None:
+            positive_transactions = [transaction for transaction in result.transactions if transaction.amount >= 0]
             for transaction in positive_transactions:
                 transaction.source = Source.FIDELITY
-            transactions = positive_transactions
-
-        return transactions
+            result.transactions = positive_transactions
+        return result
     
     @staticmethod
     def matches(text: str) -> bool:
-        return "Elan Financial Services" in text[-250:]
+        return "Elan Financial Services" in text
 
     @classmethod
-    def obtain_transactions(cls, text: str) -> List[TransactionSchema] | None:
+    def obtain_transactions(cls, text: str) -> TransactionsObtained:
+        result = TransactionsObtained()
+        
         regex_matches = cls.TRANSACTION_REGEX.finditer(text)
         if regex_matches in [None, []]:
-            return []
+            result.transactions = []  
         else:
-            transactions = []
+            year = cls._obtain_statement_year(text[:25])
+            if year is None:
+                result.error = "Issue finding statement year."
+                return result
+            
             for match in regex_matches:
                 transaction_data = match.groupdict()
                 month_day_string = transaction_data["date"]
 
-                year = cls._obtain_statement_year(text[:12])
                 date_string = f"{month_day_string}/{year}"
-                print(f"Date string: {date_string}")
 
                 transaction_date = datetime.strptime(date_string, "%m/%d/%Y").date()
 
@@ -57,8 +60,9 @@ class FidelityParser(BaseParser):
                     description=match.group("description").strip(),
                     amount=float(amount_str),
                 )
-                transactions.append(transaction)
-            return transactions
+                result.transactions.append(transaction)
+
+        return result
 
     @classmethod
     def _obtain_statement_year(cls, text: str) -> str | None:

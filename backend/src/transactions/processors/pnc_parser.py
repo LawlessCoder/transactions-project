@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List
 
 from transactions.processors import BaseParser
-from transactions.schemas import TransactionSchema
+from transactions.schemas import TransactionSchema, TransactionsObtained
 from transactions.utils import Source
 
 class PNCParser(BaseParser):
@@ -11,7 +11,7 @@ class PNCParser(BaseParser):
 
     # Pattern to extract the statement period from page 1
     STATEMENT_HEADER_REGEX = re.compile(
-        r"Account number ending in...\d{4}\nStatement period: (\d{2}\/\d{2}\/\d{2}) - (\d{2}\/\d{2}\/\d{2})\n"
+        r"Statement period: (\d{2}\/\d{2}\/\d{2}) - (\d{2}\/\d{2}\/\d{2})\n"
     )
 
     TOTAL_PURCHASES_REGEX = re.compile(
@@ -24,17 +24,17 @@ class PNCParser(BaseParser):
     )
 
     @classmethod
-    def parse(cls, text: str, source: Source = None) -> List[TransactionSchema]:
-        transactions = cls.obtain_transactions(text)
-        if transactions:
-            positive_transactions = [transaction for transaction in transactions if transaction.amount >= 0]
+    def parse(cls, text: str) -> TransactionsObtained:
+        result = cls.obtain_transactions(text)
+        if result.transactions and result.error is None:
+            positive_transactions = [transaction for transaction in result.transactions if transaction.amount >= 0]
             for transaction in positive_transactions:
                 transaction.source = Source.PNC
-            transactions = positive_transactions
+            result.transactions = positive_transactions
 
         #TODO: implement source identification (pnc credit vs debit for example)
         #TODO: implement way of handling refunds vs payments (ex. if description is payment exclude negative otherwise include negative)
-        return transactions
+        return result
     
     @staticmethod
     def matches(text: str) -> bool:
@@ -43,6 +43,7 @@ class PNCParser(BaseParser):
     @classmethod
     def _obtain_statement_range(cls, text: str) -> str:
         match = cls.STATEMENT_HEADER_REGEX.search(text)
+        print(text)
         if not match:
             return "", ""
         starting_date = match.groups()[0]
@@ -56,16 +57,21 @@ class PNCParser(BaseParser):
         return starting_date, end_date
 
     @classmethod
-    def obtain_transactions(cls, text: str) -> List[TransactionSchema] | None:
-        transactions = []
+    def obtain_transactions(cls, text: str) -> TransactionsObtained:
+        result = TransactionsObtained()
 
         regex_matches = cls.TRANSACTION_REGEX.finditer(text)
+        starting_date, _ = cls._obtain_statement_range(text)
+        if starting_date == "":
+            result.error = "No starting date found in statement."
+            return result
+        
+        year = starting_date[-4:]
+        
         for match in regex_matches:
             transaction_data = match.groupdict()
 
             mmdd = transaction_data["date"].strip()
-            starting_date, _ = cls._obtain_statement_range(text)
-            year = starting_date[-4:]
             date_string = f"{mmdd}/{year}"
 
             transaction_date = datetime.strptime(date_string, "%m/%d/%Y").date()
@@ -80,8 +86,8 @@ class PNCParser(BaseParser):
                 description=match.group("description").strip(),
                 amount=float(amount_str) * (-1 if is_negative else 1),
             )
-            transactions.append(transaction)
-        return transactions
+            result.transactions.append(transaction)
+        return result
     
     @classmethod
     def obtain_purchases(cls, text: str) -> float | None:

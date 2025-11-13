@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import Union, List
 from transactions.utils import Source
-from transactions.schemas import TransactionSchema
+from transactions.schemas import TransactionSchema, TransactionsObtained
 
 class BaseParser(ABC):
     BANK_NAME: Union[str, Source] # identifier for the bank
@@ -14,13 +14,13 @@ class BaseParser(ABC):
 
     @classmethod
     @abstractmethod
-    def parse(cls, text: str) -> List[TransactionSchema]:
+    def parse(cls, text: str) -> TransactionsObtained:
         """Return a list of Transaction objects."""
         pass
 
     @classmethod
     @abstractmethod
-    def obtain_transactions(cls, text: str) -> List[TransactionSchema]:
+    def obtain_transactions(cls, text: str) -> TransactionsObtained:
         pass
 
     @classmethod
