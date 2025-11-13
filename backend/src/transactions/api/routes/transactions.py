@@ -4,7 +4,7 @@ from typing import List
 from sqlalchemy.orm import Session
 from transactions.database import get_db
 from transactions.schemas import TransactionSchema
-from transactions.models import TransactionModel
+from transactions.database import TransactionModel
 from transactions.processors import StatementProcessor
 from transactions.schemas import StatementResult, BatchResult
 
