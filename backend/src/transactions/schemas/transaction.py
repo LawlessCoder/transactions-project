@@ -10,10 +10,9 @@ class Transaction(BaseModel):
         "from_attributes": True
     }
     
-    id: Optional[str] = Field(default_factory=lambda: uuid4().hex)
+    tx_hash: str = ""
     date: date
     description: str
     category: Category = Category.UNCATEGORIZED
     amount: float
     source: Source = Source.UNKNOWN
-
