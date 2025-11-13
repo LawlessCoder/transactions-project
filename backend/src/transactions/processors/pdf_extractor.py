@@ -3,6 +3,7 @@ import pdfplumber
 from pathlib import Path
 from typing import Union
 from io import BytesIO
+from transactions.schemas.pdf_extract_result import PDFExtractResult
 
 class PDFExtractor:
     # Statement Filename pattern. Has two groups: month, year
@@ -14,18 +15,27 @@ class PDFExtractor:
         re.IGNORECASE
     )
 
-    def extract_all_text(self, pdf_input: Union[str, bytes]) -> str:
+    def extract_all_text(self, pdf_input: Union[str, bytes]) -> PDFExtractResult:
         """
         Accept either a file path (str) or PDF bytes.
-        Returns all text concatenated from the PDF.
+        Returns a dictionary with:
+            - success: bool
+            - text: str (concatenated PDF text)
+            - error: str | None
         """
-        # If bytes, wrap in a BytesIO
-        if isinstance(pdf_input, bytes):
-            pdf_file = BytesIO(pdf_input)
-        else:
-            pdf_file = pdf_input  # assume it's a path
+        # Wrap bytes in a BytesIO, else assume path
+        pdf_file = BytesIO(pdf_input) if isinstance(pdf_input, bytes) else pdf_input
 
-        text = ""
-        with pdfplumber.open(pdf_file) as pdf:
-            text = "\n".join([page.extract_text() or "" for page in pdf.pages])
-        return text
+        result = PDFExtractResult()
+
+        try:
+            with pdfplumber.open(pdf_file) as pdf:
+                result.text = "\n".join([page.extract_text() or "" for page in pdf.pages])
+        except FileNotFoundError:
+            result.error = "File not found"
+        except pdfplumber.pdfparser.PDFSyntaxError:
+            result.error = "Invalid PDF file"
+        except Exception as e:
+            result.error = f"Unexpected error: {e}"
+
+        return result
