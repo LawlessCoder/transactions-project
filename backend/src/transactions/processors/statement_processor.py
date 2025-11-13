@@ -1,7 +1,7 @@
 from typing import Union, Type, List
 
 from transactions.processors import PDFExtractor, BaseParser
-from src.transactions.schemas import StatementResult, BatchResult
+from transactions.schemas import StatementResult, BatchResult
 
 class StatementProcessor:
     def __init__(self):
@@ -15,17 +15,33 @@ class StatementProcessor:
         raise ValueError("No matching parser found for this statement.")
 
     def process(self, pdf_input: Union[str, bytes]) -> StatementResult:
-        text = self.extractor.extract_all_text(pdf_input)
-        parser = self.identify_parser(text)
-        transactions = parser.parse(text)
-        summary = parser.summary(transactions)
+        result = StatementResult()
 
-        return StatementResult(
-            bank=summary["bank"],
-            transactions=transactions,
-            total_transactions=summary["total_transactions"],
-            total_amount=summary["total_amount"]
-        )
+        extraction_result = self.extractor.extract_all_text(pdf_input)
+        if extraction_result.error is not None:
+            result.error = extraction_result.error
+            return result
+
+        try:
+            parser = self.identify_parser(extraction_result.text)
+        except Exception as e:
+            result.error = f"{e}"
+            return result
+        
+        parsing_result = parser.parse(extraction_result.text)
+        if parsing_result.error is not None:
+            result.error = parsing_result.error
+            return result
+        
+        result.transactions = parsing_result.transactions
+        
+        summary = parser.summary(result.transactions)
+        
+        result.bank = summary["bank"]
+        result.total_transactions = summary["total_transactions"]
+        result.total_amount = summary["total_amount"]
+
+        return result
 
     def process_batch(self, statements: List[tuple[str, bytes]]) -> BatchResult:
         """
