@@ -7,7 +7,3 @@ app = FastAPI()
 app.include_router(statements.router)
 app.include_router(transactions.router)
 processor = StatementProcessor()
-    
-@app.get("/hello")
-async def hello(request: Request):
-    return { "message": "Hello, world!" }
