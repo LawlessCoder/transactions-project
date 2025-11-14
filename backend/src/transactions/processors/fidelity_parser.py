@@ -5,6 +5,7 @@ from typing import List
 from transactions.processors import BaseParser
 from transactions.utils import Source
 from transactions.schemas import TransactionSchema, TransactionsObtained
+from transactions.utils import compute_tx_hash
 
 class FidelityParser(BaseParser):
     BANK_NAME = "Fidelity"
@@ -24,6 +25,7 @@ class FidelityParser(BaseParser):
         if result.transactions and result.error is None:
             positive_transactions = [transaction for transaction in result.transactions if transaction.amount >= 0]
             for transaction in positive_transactions:
+                transaction.tx_hash = compute_tx_hash(transaction, result.header)
                 transaction.source = Source.FIDELITY
             result.transactions = positive_transactions
         return result
@@ -40,11 +42,13 @@ class FidelityParser(BaseParser):
         if regex_matches in [None, []]:
             result.transactions = []  
         else:
-            year = cls._obtain_statement_year(text[:25])
+            year, header = cls._obtain_statement_year(text[:25])
             if year is None:
                 result.error = "Issue finding statement year."
                 return result
             
+            result.header = header
+
             for match in regex_matches:
                 transaction_data = match.groupdict()
                 month_day_string = transaction_data["date"]
@@ -66,8 +70,8 @@ class FidelityParser(BaseParser):
 
     @classmethod
     def _obtain_statement_year(cls, text: str) -> str | None:
-        match = cls.STATEMENT_HEADER.search(text)
-        if not match:
+        header = cls.STATEMENT_HEADER.search(text)
+        if not header:
             return None
-        year = match.groupdict()["year"]
-        return year
+        year = header.groupdict()["year"]
+        return year, header

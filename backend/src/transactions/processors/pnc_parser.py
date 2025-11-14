@@ -25,10 +25,13 @@ class PNCParser(BaseParser):
 
     @classmethod
     def parse(cls, text: str) -> TransactionsObtained:
+        from transactions.utils import compute_tx_hash
+
         result = cls.obtain_transactions(text)
         if result.transactions and result.error is None:
             positive_transactions = [transaction for transaction in result.transactions if transaction.amount >= 0]
             for transaction in positive_transactions:
+                transaction.tx_hash = compute_tx_hash(transaction, result.header)
                 transaction.source = Source.PNC
             result.transactions = positive_transactions
 
@@ -42,31 +45,35 @@ class PNCParser(BaseParser):
     
     @classmethod
     def _obtain_statement_range(cls, text: str) -> str:
-        match = cls.STATEMENT_HEADER_REGEX.search(text)
-        print(text)
-        if not match:
+        header = cls.STATEMENT_HEADER_REGEX.search(text)
+        if not header:
             return "", ""
-        starting_date = match.groups()[0]
+        starting_date = header.groups()[0]
         dt = datetime.strptime(starting_date, "%m/%d/%y")
         starting_date = dt.strftime("%m/%d/%Y").strip()
 
-        end_date = match.groups()[1]
+        end_date = header.groups()[1]
         dt = datetime.strptime(end_date, "%m/%d/%y")
         end_date = dt.strftime("%m/%d/%Y").strip()
 
-        return starting_date, end_date
+        return starting_date, end_date, header
 
     @classmethod
     def obtain_transactions(cls, text: str) -> TransactionsObtained:
         result = TransactionsObtained()
 
         regex_matches = cls.TRANSACTION_REGEX.finditer(text)
-        starting_date, _ = cls._obtain_statement_range(text)
+        starting_date, _, header = cls._obtain_statement_range(text)
         if starting_date == "":
             result.error = "No starting date found in statement."
             return result
         
         year = starting_date[-4:]
+        if year is None:
+            result.error = "Issue finding statement year."
+            return result
+        
+        result.header = header
         
         for match in regex_matches:
             transaction_data = match.groupdict()
@@ -80,7 +87,7 @@ class PNCParser(BaseParser):
             is_negative = amount_str.endswith("-")
             if is_negative:
                 amount_str = amount_str[:-1]  # remove trailing minus
-            
+                        
             transaction = TransactionSchema(
                 date=transaction_date,
                 description=match.group("description").strip(),
