@@ -1,4 +1,5 @@
 import re
+from enum import Enum
 from datetime import datetime
 from typing import List
 
@@ -6,7 +7,11 @@ from transactions.processors import BaseParser
 from transactions.schemas import TransactionSchema, TransactionsObtained
 from transactions.utils import Source
 
-class PNCParser(BaseParser):
+class StatementType(Enum):
+    CREDIT = 0
+    SPENDING = 1
+
+class PNCCreditParser(BaseParser):
     BANK_NAME = Source.PNC
 
     # Pattern to extract the statement period from page 1
@@ -41,7 +46,7 @@ class PNCParser(BaseParser):
     
     @staticmethod
     def matches(text: str) -> bool:
-        return "pnc.com" in text[:500].lower()
+        return "Total credit" in text[:2000]
     
     @classmethod
     def _obtain_statement_range(cls, text: str) -> str:
