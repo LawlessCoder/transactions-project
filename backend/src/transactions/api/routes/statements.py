@@ -43,13 +43,10 @@ async def upload(
             total_transactions_found += statement_result.total_transactions
 
             for tx in statement_result.transactions:
-                tx_hash = compute_tx_hash(tx, statement_id)
-                print(f"Computed hash for {tx.description}: {tx_hash}")
                 try:
                     # Attempt insertion with hash-based deduplication
-                    inserted = crud.create_transaction(db, tx, statement_id)
+                    inserted = crud.create_transaction(db, tx)
                     if inserted:
-                        print(f"Inserted={tx}")
                         total_inserted += 1
                         total_amount += tx.amount
                     else:
