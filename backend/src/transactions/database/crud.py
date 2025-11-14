@@ -7,27 +7,23 @@ from transactions.utils.hashing import compute_tx_hash
 
 def create_transaction(db: Session, tx: TransactionSchema) -> bool:
     """
-    Insert transaction if not a duplicate based on hash.
-    Returns True if inserted, False if skipped.
+    Converts Pydantic Transaction to TransactionModel and inserts if not duplicate.
+    Returns True if inserted, False if duplicate.
     """
-    db_tx = TransactionModel(
+    from transactions.database import TransactionModel
+
+    tx_model = TransactionModel(
         tx_hash=tx.tx_hash,
         date=tx.date,
-        description=tx.description.strip(),
+        description=tx.description,
         amount=tx.amount,
-        category=tx.category.value if hasattr(tx, "category") else None,
-        source=tx.source if hasattr(tx, "source") else None
+        category=tx.category,
     )
 
-    existing = db.query(TransactionModel).filter(TransactionModel.tx_hash == db_tx.tx_hash).first()
-    if existing:
-        return False
-    
     try:
-        db.add(db_tx)
+        db.add(tx_model)
         db.commit()
         return True
-    except IntegrityError as e:
-        db.rollback()  # hash already exists, skip duplicate
-        print(f"IntegrityError inserting {tx.description}: {e}")
+    except IntegrityError:
+        db.rollback()
         return False
