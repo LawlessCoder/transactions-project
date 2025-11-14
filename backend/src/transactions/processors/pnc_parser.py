@@ -96,13 +96,3 @@ class PNCParser(BaseParser):
             result.transactions.append(transaction)
         return result
     
-    @classmethod
-    def obtain_purchases(cls, text: str) -> float | None:
-        match = cls.TOTAL_PURCHASES_REGEX.search(text)
-        if not match:
-            return None
-        purchases_str = match.groups()[0]
-        purchases_clean_str = purchases_str.replace(",", "").strip()
-        purchases_float = float(purchases_clean_str)
-        return purchases_float
-    
