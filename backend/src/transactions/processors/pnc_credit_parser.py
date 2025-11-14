@@ -40,7 +40,6 @@ class PNCCreditParser(BaseParser):
                 transaction.source = Source.PNC
             result.transactions = positive_transactions
 
-        #TODO: implement source identification (pnc credit vs debit for example)
         #TODO: implement way of handling refunds vs payments (ex. if description is payment exclude negative otherwise include negative)
         return result
     
