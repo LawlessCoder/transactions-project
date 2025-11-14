@@ -7,10 +7,6 @@ from transactions.processors import BaseParser
 from transactions.schemas import TransactionSchema, TransactionsObtained
 from transactions.utils import Source
 
-class StatementType(Enum):
-    CREDIT = 0
-    SPENDING = 1
-
 class PNCCreditParser(BaseParser):
     BANK_NAME = Source.PNC
 
