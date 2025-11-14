@@ -1,6 +1,6 @@
 import hashlib
 
-def compute_tx_hash(tx, statement_id):
+def compute_tx_hash(tx, statement_header: str):
     """
     Generate a deterministic SHA-256 hash for a transaction.
 
@@ -9,7 +9,7 @@ def compute_tx_hash(tx, statement_id):
         - description (str)
         - amount (float or string)
         - source (str or None)
-    statement_id: identifier for the statement
+    statement_header: header line from statement pdf
     """
     # Normalize date to YYYY-MM-DD
     if hasattr(tx, "date"):
@@ -28,5 +28,5 @@ def compute_tx_hash(tx, statement_id):
     source = (tx.source or "" if hasattr(tx, "source") else tx.get("source") or "").strip().lower()
 
     # Build the string and hash it
-    s = f"{statement_id}-{date_str}-{description}-{amount_str}-{source}"
+    s = f"{statement_header}-{date_str}-{description}-{amount_str}-{source}"
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
